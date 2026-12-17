@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personel İzin ve Vekalet Takip Sistemi</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        corporate: {
+                            50: '#f0f4f8',
+                            100: '#d9e2ec',
+                            200: '#bcccdc',
+                            300: '#9fb3c8',
+                            400: '#829ab1',
+                            500: '#627d98',
+                            600: '#486581',
+                            700: '#334e68',
+                            800: '#243b53',
+                            900: '#102a43',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Sabit Tablo Sütunu için Gölge */
+        .sticky-col-shadow {
+            box-shadow: 4px 0 8px -2px rgba(16, 42, 67, 0.08);
+        }
+        /* Gantt Hücre Geçişleri */
+        .gantt-bar {
+            transition: all 0.15s ease-in-out;
+        }
+        .gantt-bar:hover {
+            filter: brightness(0.92);
+            transform: scaleY(1.06);
+            z-index: 20;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Üst Kurumsal Gezinme Çubuğu -->
+    <header class="bg-corporate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+                <!-- Logo ve Başlık -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-blue-600/20 border border-blue-400/30 p-2.5 rounded-xl text-blue-300">
+                            <i class="fa-solid fa-calendar-check text-xl"></i>
+                        </div>
+                        <div>
+                            <h1 id="appTitle" class="text-lg sm:text-xl font-bold tracking-tight text-white">Personel İzin ve Vekalet Takip Sistemi</h1>
+                            <div class="flex items-center space-x-2 text-xs text-corporate-200">
+                                <span id="connectionStatus" class="inline-flex items-center">
+                                    <span class="w-2 h-2 rounded-full bg-amber-400 mr-1.5 animate-pulse"></span>
+                                    Bağlanıyor...
+                                </span>
+                                <span>•</span>
+                                <span id="currentDateDisplay"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sağ Eylem Butonları -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Veri Yedekleme / Dışa Aktarma Menüsü -->
+                    <div class="relative inline-block text-left" id="exportDropdownWrapper">
+                        <button type="button" onclick="toggleExportMenu()" class="inline-flex items-center px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-corporate-800 hover:bg-corporate-700 text-corporate-100 border border-corporate-700 transition">
+                            <i class="fa-solid fa-file-export mr-1.5 text-blue-300"></i>
+                            Dışa Aktar
+                            <i class="fa-solid fa-chevron-down ml-1.5 text-xs"></i>
+                        </button>
+                        <div id="exportMenu" class="hidden origin-top-right absolute right-0 mt-2 w-56 rounded-xl shadow-lg bg-white ring-1 ring-black ring-opacity-5 divide-y divide-slate-100 z-50 text-slate-700">
+                            <div class="py-1">
+                                <button onclick="exportCSV(); toggleExportMenu();" class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 flex items-center">
+                                    <i class="fa-solid fa-file-csv text-emerald-600 w-5 mr-2"></i> Excel Uyumlu CSV İndir
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Yeni İzin Ekle Butonu -->
+                    <button type="button" onclick="openLeaveModal()" class="inline-flex items-center px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition">
+                        <i class="fa-solid fa-plus mr-2"></i>
+                        Yeni İzin / Vekalet Gir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div id="noticeBanner" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start">
+            <i class="fa-solid fa-bullhorn mt-0.5 mr-2.5 text-amber-600"></i><span id="noticeText" class="whitespace-pre-line"></span>
+        </div>
+
+        <!-- 1. Üst Özet Kartları (Dashboard) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Kart 1: Bugün İzinli Personel -->
+            <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bugün İzinli Personel</p>
+                        <h3 id="statTodayCount" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-blue-50 text-blue-600">
+                        <i class="fa-solid fa-user-clock text-lg"></i>
+                    </div>
+                </div>
+                <div id="statTodayList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                    <span class="text-slate-400 italic">Bugün izinli personel bulunmuyor.</span>
+                </div>
+            </div>
+
+            <!-- Kart 2: Yaklaşan İzinler (7 Gün) -->
+            <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Yaklaşan İzinler (7 Gün)</p>
+                        <h3 id="statUpcomingCount" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-indigo-50 text-indigo-600">
+                        <i class="fa-solid fa-calendar-day text-lg"></i>
+                    </div>
+                </div>
+                <div id="statUpcomingList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                    <span class="text-slate-400 italic">Önümüzdeki 7 günde planlı izin yok.</span>
+                </div>
+            </div>
+
+            <!-- Kart 3: Aktif Vekalet Görevlendirmeleri -->
+            <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Aktif Vekaletler</p>
+                        <h3 id="statActiveDeputiesCount" class="text-2xl font-bold text-emerald-700 mt-1">0</h3>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-emerald-50 text-emerald-600">
+                        <i class="fa-solid fa-user-shield text-lg"></i>
+                    </div>
+                </div>
+                <div id="statActiveDeputiesList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                    <span class="text-slate-400 italic">Bugün aktif vekalet görevi yok.</span>
+                </div>
+            </div>
+
+            <!-- Kart 4: Vekilsiz Şef İzni Uyarısı -->
+            <div id="statChiefWarningCard" class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between transition-colors">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Vekilsiz Yönetici İzni</p>
+                        <h3 id="statChiefNoDeputyCount" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
+                    </div>
+                    <div id="statChiefWarningIcon" class="p-2.5 rounded-lg bg-slate-100 text-slate-500">
+                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                    </div>
+                </div>
+                <div id="statChiefNoDeputyList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                    <span class="text-emerald-600 font-medium"><i class="fa-solid fa-check-circle mr-1"></i>Tüm yönetici izinlerinde vekil atanmış.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Boş Durum (Empty State) Ekranı - Veritabanı boşsa görünür -->
+        <section id="emptyStateBanner" class="hidden bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center shadow-sm">
+            <div class="mx-auto w-14 h-14 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
+                <i class="fa-solid fa-folder-open text-2xl"></i>
+            </div>
+            <h2 class="text-lg font-bold text-slate-900">Henüz İzin veya Vekalet Kaydı Bulunmuyor</h2>
+            <p class="text-sm text-slate-500 max-w-lg mx-auto mt-1.5">
+                Başlamak için ilk izin kaydını ekleyin.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button onclick="openLeaveModal()" class="inline-flex items-center px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition">
+                    <i class="fa-solid fa-plus mr-2"></i> İlk İzin Kaydını Ekle
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. Görünüm Sekmeleri ve Ana Çalışma Alanı -->
+        <section id="mainWorkspace" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+            <!-- Sekme Başlıkları -->
+            <div class="border-b border-slate-200 bg-slate-50/70 px-4 sm:px-6 pt-3 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+                <nav class="flex space-x-2 overflow-x-auto whitespace-nowrap" aria-label="Görünüm Sekmeleri">
+                    <button id="tabBtnGantt" onclick="switchTab('gantt')" class="px-4 py-2.5 text-sm font-semibold rounded-t-xl border-b-2 border-blue-600 text-blue-700 bg-white shadow-sm flex items-center transition">
+                        <i class="fa-solid fa-calendar-days mr-2"></i>
+                        Aylık İzin Çizelgesi (Takvim)
+                    </button>
+                    <button id="tabBtnTable" onclick="switchTab('table')" class="px-4 py-2.5 text-sm font-medium rounded-t-xl border-b-2 border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60 flex items-center transition">
+                        <i class="fa-solid fa-table-list mr-2"></i>
+                        İzin Kayıtları Tablosu
+                        <span id="totalRecordsBadge" class="ml-2 px-2 py-0.5 text-xs rounded-full bg-slate-200 text-slate-700">0</span>
+                    </button>
+                </nav>
+
+                <!-- İzin Türü Renk Açıklaması -->
+                <div id="typeLegend" class="flex flex-wrap items-center gap-3 pb-2.5 text-xs text-slate-600">
+                </div>
+            </div>
+
+            <!-- SEKME 1: Aylık İzin Çizelgesi (Gantt / Matris Takvim) -->
+            <div id="viewGantt" class="p-4 sm:p-6 space-y-4">
+                <!-- Takvim Kontrol Çubuğu -->
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    <div class="flex items-center space-x-2">
+                        <button onclick="changeMonth(-1)" class="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition" title="Önceki Ay">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <div class="min-w-[160px] text-center">
+                            <span id="ganttMonthYearLabel" class="text-base font-bold text-corporate-900">Aralık 2026</span>
+                        </div>
+                        <button onclick="changeMonth(1)" class="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition" title="Sonraki Ay">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                        <button onclick="goToToday()" class="ml-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-corporate-800 hover:bg-corporate-700 text-white transition">
+                            Bugüne Git
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label class="inline-flex items-center text-xs font-medium text-slate-700 cursor-pointer select-none">
+                            <input type="checkbox" id="ganttShowAllStaff" onchange="renderGantt()" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 mr-2">
+                            Bu ay izni olmayan havuzdaki personeli de göster
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Gantt Matris Tablosu -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl relative">
+                    <table class="w-full border-collapse text-left text-xs">
+                        <thead id="ganttTableHead" class="bg-slate-100 text-slate-700 select-none">
+                            <!-- JS ile doldurulacak -->
+                        </thead>
+                        <tbody id="ganttTableBody" class="divide-y divide-slate-200 bg-white">
+                            <!-- JS ile doldurulacak -->
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-slate-500 flex items-center">
+                    <i class="fa-solid fa-circle-info text-blue-500 mr-1.5"></i>
+                    İpucu: Takvim üzerindeki renkli izin çubuklarının üzerine gelerek vekalet detaylarını görebilir, doğrudan tıklayarak izin tarihlerini değiştirebilir veya düzenleyebilirsiniz.
+                </p>
+            </div>
+
+            <!-- SEKME 2: İzin Kayıtları Tablosu ve Hızlı Düzenleme -->
+            <div id="viewTable" class="hidden p-4 sm:p-6 space-y-4">
+                <!-- Arama ve Filtre Çubuğu -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                    <!-- Arama -->
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="filterSearch" oninput="renderTable()" placeholder="Personel veya vekil adı ara..." class="w-full pl-8 pr-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <!-- Durum Filtresi -->
+                    <div>
+                        <select id="filterStatus" onchange="renderTable()" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="all">Durum: Tümü</option>
+                            <option value="active">Şu An İzinli</option>
+                            <option value="upcoming">Gelecek / Planlı İzinler</option>
+                            <option value="past">Geçmiş / Tamamlanan</option>
+                        </select>
+                    </div>
+
+                    <!-- İzin Türü Filtresi -->
+                    <div>
+                        <select id="filterType" onchange="renderTable()" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="all">İzin Türü: Tümü</option>
+                            <option value="Yıllık İzin">Yıllık İzin</option>
+                            <option value="Mazeret İzni">Mazeret İzni</option>
+                            <option value="Sağlık / Rapor İzni">Sağlık / Rapor İzni</option>
+                            <option value="İdari İzin">İdari İzin</option>
+                            <option value="Ücretsiz İzin">Ücretsiz İzin</option>
+                        </select>
+                    </div>
+
+                    <!-- Sadece Şefler Filtresi -->
+                    <div class="flex items-center justify-between px-3 py-2 bg-white border border-slate-300 rounded-lg">
+                        <label for="filterChiefOnly" class="text-sm text-slate-700 font-medium cursor-pointer select-none">Sadece Yöneticiler</label>
+                        <input type="checkbox" id="filterChiefOnly" onchange="renderTable()" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Kayıtlar Tablosu -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
+                            <tr>
+                                <th class="py-3 px-4 font-semibold">Durum</th>
+                                <th class="py-3 px-4 font-semibold">İzin Alan Personel</th>
+                                <th class="py-3 px-4 font-semibold">İzin Türü</th>
+                                <th class="py-3 px-4 font-semibold">Tarih Aralığı & Süre</th>
+                                <th class="py-3 px-4 font-semibold">Vekalet Edecek Personel</th>
+                                <th class="py-3 px-4 font-semibold text-right">İşlemler</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recordsTableBody" class="divide-y divide-slate-200 text-sm bg-white">
+                            <!-- JS ile doldurulacak -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Alt Bilgi (Footer) -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <div>Kurum İçi Personel İzin ve Vekalet Takip Sistemi • Tüm değişiklikler canlı olarak senkronize edilir.</div>
+        </div>
+    </footer>
+
+    <!-- MODAL 1: Yeni İzin Ekleme ve Düzenleme Modalı -->
+    <div id="leaveModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        <div class="flex items-end sm:items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+            <!-- Arka Plan Karartma -->
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" onclick="closeLeaveModal()"></div>
+
+            <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <!-- Modal İçerik Kutusu -->
+            <div class="inline-block align-bottom bg-white rounded-2xl text-left shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-xl w-full border border-slate-200">
+                <!-- Modal Başlık -->
+                <div class="bg-corporate-900 rounded-t-2xl px-6 py-4 flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-white flex items-center" id="leaveModalTitle">
+                        <i class="fa-solid fa-calendar-plus mr-2.5 text-blue-400"></i>
+                        Yeni İzin ve Vekalet Kaydı
+                    </h3>
+                    <button type="button" onclick="closeLeaveModal()" class="text-corporate-300 hover:text-white transition">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+
+                <!-- Form -->
+                <form id="leaveForm" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+                    <input type="hidden" id="editRecordId" value="">
+
+                    <!-- Akıllı Çakışma ve Validasyon Uyarı Alanı -->
+                    <div id="validationAlertBox" class="hidden rounded-xl p-3.5 text-xs space-y-1.5 border">
+                        <!-- JS ile uyarılar buraya eklenecek -->
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- İzin Alan Personel -->
+                        <div class="sm:col-span-2">
+                            <label for="staffName" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                İzin Alan Personel Adı Soyadı <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="relative">
+                            <input type="text" id="staffName" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="staffNameList" autocomplete="off" required placeholder="Listeden seçin veya arayın" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <div id="staffNameList" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl divide-y divide-slate-100"></div>
+                            </div>
+                            <input type="hidden" id="staffId">
+                        </div>
+
+                        <!-- Ünvan / Görev ve Birim: personel kaydından gelir, elle değiştirilemez -->
+                        <div>
+                            <label for="staffRole" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Ünvan / Görev</label>
+                            <input type="text" id="staffRole" readonly tabindex="-1" placeholder="Personel seçilince gelir" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-100 text-slate-700 cursor-default focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="staffUnit" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Birim / Alt Bölge</label>
+                            <input type="text" id="staffUnit" readonly tabindex="-1" placeholder="Personel seçilince gelir" class="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-100 text-slate-700 cursor-default focus:outline-none">
+                        </div>
+
+                        <!-- İzin Türü -->
+                        <div class="sm:col-span-2">
+                            <label for="leaveType" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                İzin Türü <span class="text-rose-500">*</span>
+                            </label>
+                            <select id="leaveType" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="Yıllık İzin">Yıllık İzin</option>
+                                <option value="Mazeret İzni">Mazeret İzni</option>
+                                <option value="Sağlık / Rapor İzni">Sağlık / Rapor İzni</option>
+                                <option value="İdari İzin">İdari İzin</option>
+                                <option value="Ücretsiz İzin">Ücretsiz İzin</option>
+                            </select>
+                        </div>
+
+                        <!-- Başlangıç Tarihi -->
+                        <div>
+                            <label for="startDate" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                Başlangıç Tarihi <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="date" id="startDate" required onchange="onDateChange()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <!-- Bitiş Tarihi -->
+                        <div>
+                            <label for="endDate" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                Bitiş Tarihi (Dahil) <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="date" id="endDate" required onchange="onDateChange()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <!-- Otomatik Gün Sayısı Göstergesi -->
+                        <div class="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-600">Hesaplanan İzin Süresi:</span>
+                            <span id="calculatedDaysBadge" class="text-sm font-bold text-corporate-900">0 Gün</span>
+                        </div>
+
+                        <!-- Vekalet Edecek Personel -->
+                        <div class="sm:col-span-2">
+                            <label for="deputyName" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                Vekalet Edecek Personel <span id="deputyRequirement" class="text-slate-400 font-normal">(Opsiyonel)</span>
+                            </label>
+                            <div class="relative">
+                            <input type="text" id="deputyName" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="deputyNameList" autocomplete="off" placeholder="Listeden seçin" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <div id="deputyNameList" role="listbox" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl divide-y divide-slate-100"></div>
+                            </div>
+                            <input type="hidden" id="deputyId">
+                            <p id="deputyRoleHint" class="hidden mt-1.5 text-xs font-medium text-emerald-700"></p>
+                        </div>
+
+                        <!-- Not / Açıklama -->
+                        <div class="sm:col-span-2">
+                            <label for="leaveNote" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
+                                Not / Açıklama <span class="text-slate-400 font-normal">(Opsiyonel)</span>
+                            </label>
+                            <textarea id="leaveNote" rows="2" placeholder="Varsa acil iletişim numarası veya vekalet kapsamı notu..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Form Butonları -->
+                    <div class="pt-4 border-t border-slate-200 flex items-center justify-between">
+                        <button type="button" id="modalDeleteBtn" onclick="deleteFromModal()" class="hidden px-3.5 py-2.5 text-xs font-semibold rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
+                            <i class="fa-solid fa-trash-can mr-1.5"></i> Kaydı Sil
+                        </button>
+                        <div class="flex items-center space-x-2.5 ml-auto">
+                            <button type="button" onclick="closeLeaveModal()" class="px-4 py-2.5 text-sm font-medium rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+                                Vazgeç
+                            </button>
+                            <button type="submit" id="saveLeaveBtn" class="px-5 py-2.5 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+                                <i class="fa-solid fa-check mr-1.5"></i> Kaydet
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: Özel Onay ve Bildirim Penceresi (alert/confirm yerine) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-center min-h-screen px-4">
+            <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onclick="closeConfirmModal()"></div>
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 z-10 shadow-2xl border border-slate-200">
+                <div class="flex items-center space-x-3 mb-3">
+                    <div id="confirmIconBox" class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <h4 id="confirmTitle" class="text-base font-bold text-slate-900">Emin misiniz?</h4>
+                </div>
+                <p id="confirmMessage" class="text-sm text-slate-600 mb-6">Bu işlem geri alınamaz.</p>
+                <div class="flex justify-end space-x-2.5">
+                    <button onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50">İptal</button>
+                    <button id="confirmActionBtn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white">Onayla</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Tooltip (Gantt Hücreleri İçin) -->
+    <div id="ganttTooltip" class="fixed z-50 hidden pointer-events-none bg-corporate-900 text-white text-xs rounded-xl p-3 shadow-xl border border-corporate-700 max-w-xs">
+    </div>
+
+    <!-- Toast Bildirim Alanı -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <!-- Firebase SDK ve Uygulama Mantığı -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const IS_ADMIN_PAGE = false;
+        const appId = 'personel-izin-takip-v1';
+
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyCno_Dnj0kMLZL8YYAaQfXQ3c_jSP6V-Fg",
+            authDomain: "izin-takip-72e5e.firebaseapp.com",
+            projectId: "izin-takip-72e5e",
+            storageBucket: "izin-takip-72e5e.firebasestorage.app",
+            messagingSenderId: "138985675528",
+            appId: "1:138985675528:web:6e84bbe424b7522c536abd",
+            measurementId: "G-N2C452ZDNH"
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let isLocalFallback = false;
+        let unsubscribeSnapshot = null;
+        let unsubscribePool = null;
+        let unsubscribeSettings = null;
+
+        // Uygulama Durumu (State)
+        const todayObj = new Date();
+        let viewYear = todayObj.getFullYear();
+        let viewMonth = todayObj.getMonth();
+        let currentTab = 'gantt';
+        let leaveRecords = [];
+        let staffPool = [];
+        let confirmCallback = null;
+
+        const MONTH_NAMES = [
+            "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+            "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+        ];
+        const DAY_SHORT_NAMES = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+
+        // =====================================================================
+        // ORTAK AYARLAR: yönetici sayfası yazar, iki sayfa da canlı dinler
+        // =====================================================================
+        const SETTINGS_COLLECTION = 'sistem_ayarlari';
+        const SETTINGS_DOC = 'genel';
+        const TYPE_COLORS = {
+            blue: { ad: 'Mavi', bg: 'bg-blue-500', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
+            amber: { ad: 'Sarı', bg: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+            rose: { ad: 'Kırmızı', bg: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+            teal: { ad: 'Turkuaz', bg: 'bg-teal-500', badge: 'bg-teal-50 text-teal-700 border-teal-200' },
+            slate: { ad: 'Gri', bg: 'bg-slate-500', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
+            violet: { ad: 'Mor', bg: 'bg-violet-500', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
+            orange: { ad: 'Turuncu', bg: 'bg-orange-500', badge: 'bg-orange-50 text-orange-700 border-orange-200' },
+            green: { ad: 'Yeşil', bg: 'bg-green-600', badge: 'bg-green-50 text-green-700 border-green-200' }
+        };
+        const DEFAULT_SETTINGS = {
+            baslik: 'Personel İzin ve Vekalet Takip Sistemi',
+            duyuru: '',
+            izinTurleri: [
+                { ad: 'Yıllık İzin', renk: 'blue' },
+                { ad: 'Mazeret İzni', renk: 'amber' },
+                { ad: 'Sağlık / Rapor İzni', renk: 'rose' },
+                { ad: 'İdari İzin', renk: 'teal' },
+                { ad: 'Ücretsiz İzin', renk: 'slate' }
+            ],
+            sefSilebilir: true,
+            havuzZorunlu: false,
+            zorunluGorevler: ['ALT BÖLGE YÖNETİCİSİ', 'İDARİ İŞLER YÖNETİCİSİ', 'TEKNİK İŞLER YÖNETİCİSİ']
+        };
+        let settings = { ...DEFAULT_SETTINGS };
+
+        function settingsColRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', SETTINGS_COLLECTION);
+        }
+
+        function typeStyle(name) {
+            const t = settings.izinTurleri.find(x => x.ad === name);
+            return TYPE_COLORS[t?.renk] || TYPE_COLORS.slate;
+        }
+
+        function canDelete() {
+            return IS_ADMIN_PAGE || settings.sefSilebilir;
+        }
+
+        function setTypeValue(name) {
+            const sel = document.getElementById('leaveType');
+            if (name && !Array.from(sel.options).some(o => o.value === name)) sel.add(new Option(name, name));
+            sel.value = name || settings.izinTurleri[0].ad;
+        }
+
+        function applySettings(data) {
+            settings = { ...DEFAULT_SETTINGS, ...(data || {}) };
+            if (!Array.isArray(settings.izinTurleri) || !settings.izinTurleri.length) settings.izinTurleri = DEFAULT_SETTINGS.izinTurleri;
+            if (!Array.isArray(settings.zorunluGorevler)) settings.zorunluGorevler = DEFAULT_SETTINGS.zorunluGorevler;
+
+            document.getElementById('appTitle').textContent = settings.baslik;
+            document.title = settings.baslik + (IS_ADMIN_PAGE ? ' (Yönetici)' : '');
+            document.getElementById('noticeText').textContent = settings.duyuru;
+            document.getElementById('noticeBanner').classList.toggle('hidden', !settings.duyuru);
+
+            const opts = settings.izinTurleri.map(t => `<option value="${escapeHtml(t.ad)}">${escapeHtml(t.ad)}</option>`).join('');
+            const typeSel = document.getElementById('leaveType');
+            const current = typeSel.value;
+            typeSel.innerHTML = opts;
+            setTypeValue(current);
+            const filterSel = document.getElementById('filterType');
+            const chosen = filterSel.value;
+            filterSel.innerHTML = `<option value="all">İzin Türü: Tümü</option>` + opts;
+            filterSel.value = settings.izinTurleri.some(t => t.ad === chosen) ? chosen : 'all';
+            document.getElementById('typeLegend').innerHTML = settings.izinTurleri.map(t =>
+                `<span class="inline-flex items-center"><span class="w-3 h-3 rounded-sm ${typeStyle(t.ad).bg} mr-1.5"></span>${escapeHtml(t.ad)}</span>`).join('');
+        }
+
+        // Tarih Yardımcıları (YYYY-MM-DD formatı, saat dilimi kaymasını önlemek için yerel parse)
+        function toISODateString(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseLocalDate(isoStr) {
+            if (!isoStr) return null;
+            const [y, m, d] = isoStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function formatTurkishDate(isoStr) {
+            const d = parseLocalDate(isoStr);
+            if (!d) return '';
+            return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+        }
+
+        function calculateDaysInclusive(startIso, endIso) {
+            const s = parseLocalDate(startIso);
+            const e = parseLocalDate(endIso);
+            if (!s || !e || e < s) return 0;
+            const diffTime = Math.abs(e - s);
+            return Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1;
+        }
+
+        function isDateInRange(checkIso, startIso, endIso) {
+            return checkIso >= startIso && checkIso <= endIso;
+        }
+
+        function rangesOverlap(s1, e1, s2, e2) {
+            return s1 <= e2 && e1 >= s2;
+        }
+
+        // Sayfa Yüklendiğinde Başlat
+        async function bootApp() {
+            // Üst çubukta bugünün tarihini göster
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDateDisplay').textContent = todayObj.toLocaleDateString('tr-TR', options);
+
+            applySettings(null);
+            await initFirebaseAndData();
+        }
+
+        function setStatus(color, text) {
+            document.getElementById('connectionStatus').innerHTML = `<span class="w-2 h-2 rounded-full ${color} mr-1.5"></span>${escapeHtml(text)}`;
+        }
+
+        async function initFirebaseAndData() {
+            try {
+                // Ayrı uygulama adı: aynı bilgisayarda yönetici oturumu şef sayfasına karışmaz
+                const app = initializeApp(FIREBASE_CONFIG, IS_ADMIN_PAGE ? 'izin-yonetici' : 'izin-sef');
+                auth = getAuth(app);
+                db = getFirestore(app);
+                await auth.authStateReady();
+                if (!auth.currentUser) await signInAnonymously(auth);
+                currentUser = auth.currentUser;
+                isLocalFallback = false;
+                subscribeAll();
+            } catch (err) {
+                console.error("Firebase başlatma hatası:", err);
+                isLocalFallback = true;
+                setStatus('bg-rose-400', 'Bağlantı yok, sayfayı yenileyin');
+                renderAll();
+            }
+        }
+
+        // Kayıtları, havuzu ve ayarları canlı dinle
+        function subscribeAll() {
+            [unsubscribeSnapshot, unsubscribePool, unsubscribeSettings].forEach(u => u && u());
+            setStatus('bg-emerald-400', 'Canlı bağlantı');
+
+            unsubscribeSnapshot = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'personel_izinleri'), (snapshot) => {
+                const items = [];
+                snapshot.forEach(d => items.push({ ...d.data(), id: d.id }));
+                items.sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+                leaveRecords = items;
+                renderAll();
+            }, (error) => {
+                console.error("Firestore dinleme hatası:", error);
+                setStatus('bg-rose-400', 'Yetki veya bağlantı hatası');
+                showToast(error.code === 'permission-denied' ? "Firestore kuralları izin kayıtlarını okumaya izin vermiyor." : "Kayıtlar yüklenemedi.", "error");
+            });
+
+            unsubscribePool = onSnapshot(poolColRef(), (snapshot) => {
+                staffPool = [];
+                snapshot.forEach(d => staffPool.push({ ...d.data(), id: d.id }));
+                sortPool();
+                renderAll();
+            }, (error) => {
+                console.error("Personel havuzu dinleme hatası:", error);
+                showToast("Personel havuzu yüklenemedi.", "error");
+            });
+
+            unsubscribeSettings = onSnapshot(settingsColRef(), (snapshot) => {
+                let data = null;
+                snapshot.forEach(d => { if (d.id === SETTINGS_DOC) data = d.data(); });
+                applySettings(data);
+                renderAll();
+            }, (error) => {
+                // Ayarlar okunamazsa varsayılanlarla devam edilir
+                console.error("Ayar dinleme hatası:", error);
+            });
+        }
+
+        // Tüm Bileşenleri Yeniden Çiz
+        function renderAll() {
+            const hasRecords = leaveRecords.length > 0;
+            document.getElementById('emptyStateBanner').classList.toggle('hidden', hasRecords);
+            document.getElementById('totalRecordsBadge').textContent = leaveRecords.length;
+
+            updateDatalists();
+            renderDashboard();
+            renderGantt();
+            renderTable();
+        }
+
+        // Otomatik Tamamlama (Datalist) Güncelleme
+        function updateDatalists() {
+        }
+
+        // 1. Üst Özet Kartları (Dashboard) Hesaplama ve Çizim
+        function renderDashboard() {
+            const todayIso = toISODateString(new Date());
+            const next7Date = new Date();
+            next7Date.setDate(next7Date.getDate() + 7);
+            const next7Iso = toISODateString(next7Date);
+
+            // Bugün izinli olanlar
+            const todayLeaves = leaveRecords.filter(r => isDateInRange(todayIso, r.startDate, r.endDate));
+            document.getElementById('statTodayCount').textContent = todayLeaves.length;
+
+            const todayListEl = document.getElementById('statTodayList');
+            if (todayLeaves.length === 0) {
+                todayListEl.innerHTML = `<span class="text-slate-400 italic">Bugün izinli personel bulunmuyor.</span>`;
+            } else {
+                todayListEl.innerHTML = todayLeaves.map(r => `
+                    <div class="flex items-center justify-between py-0.5">
+                        <span class="truncate"><span class="font-medium text-slate-800">${escapeHtml(r.staffName)}</span> <span class="text-slate-500">${escapeHtml(r.staffRole)}</span></span>
+                        <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1 shrink-0">
+                            ${r.deputyName ? `Vekil: <b>${escapeHtml(r.deputyName)}</b>` : '<span class="text-amber-600">Vekil Yok</span>'}
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Yaklaşan izinler (Yarından itibaren 7 gün içinde başlayanlar)
+            const tomorrowDate = new Date();
+            tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+            const tomorrowIso = toISODateString(tomorrowDate);
+
+            const upcomingLeaves = leaveRecords.filter(r => r.startDate >= tomorrowIso && r.startDate <= next7Iso);
+            document.getElementById('statUpcomingCount').textContent = upcomingLeaves.length;
+
+            const upcomingListEl = document.getElementById('statUpcomingList');
+            if (upcomingLeaves.length === 0) {
+                upcomingListEl.innerHTML = `<span class="text-slate-400 italic">Önümüzdeki 7 günde başlayacak izin yok.</span>`;
+            } else {
+                upcomingListEl.innerHTML = upcomingLeaves.map(r => `
+                    <div class="flex items-center justify-between py-0.5">
+                        <span class="truncate"><span class="font-medium text-slate-800">${escapeHtml(r.staffName)}</span> <span class="text-slate-500">${escapeHtml(r.staffRole)}</span></span>
+                        <span class="text-[11px] text-indigo-700 font-semibold ml-1 shrink-0">${formatTurkishDate(r.startDate)}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Aktif vekaletler (Bugün izinli olup vekili atananlar)
+            const activeDeputies = todayLeaves.filter(r => r.deputyName && r.deputyName.trim() !== '');
+            document.getElementById('statActiveDeputiesCount').textContent = activeDeputies.length;
+
+            const deputiesListEl = document.getElementById('statActiveDeputiesList');
+            if (activeDeputies.length === 0) {
+                deputiesListEl.innerHTML = `<span class="text-slate-400 italic">Bugün aktif vekalet görevi yok.</span>`;
+            } else {
+                deputiesListEl.innerHTML = activeDeputies.map(r => `
+                    <div class="truncate py-0.5">
+                        <span class="font-semibold text-emerald-700">${escapeHtml(r.deputyName)}</span>
+                        <span class="text-slate-400 mx-1">→</span>
+                        <span class="text-slate-700">${escapeHtml(r.staffName)}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Vekilsiz Şef İzni Uyarısı (Bugün veya gelecekte izni olan Şef / Birim Sorumlusu olup vekili olmayanlar)
+            const chiefNoDeputy = leaveRecords.filter(r =>
+                isManagerRole(r.staffRole) &&
+                r.endDate >= todayIso &&
+                (!r.deputyName || r.deputyName.trim() === '')
+            );
+
+            document.getElementById('statChiefNoDeputyCount').textContent = chiefNoDeputy.length;
+            const warningCard = document.getElementById('statChiefWarningCard');
+            const warningIcon = document.getElementById('statChiefWarningIcon');
+            const warningList = document.getElementById('statChiefNoDeputyList');
+
+            if (chiefNoDeputy.length > 0) {
+                warningCard.classList.add('border-amber-400', 'bg-amber-50/40');
+                warningIcon.className = 'p-2.5 rounded-lg bg-amber-100 text-amber-600 animate-pulse';
+                warningList.innerHTML = chiefNoDeputy.map(r => `
+                    <div onclick="openLeaveModal('${r.id}')" class="flex items-center justify-between py-0.5 cursor-pointer hover:bg-amber-100/70 rounded px-1">
+                        <span class="font-semibold text-amber-900 truncate">${escapeHtml(r.staffName)}</span>
+                        <span class="text-[11px] text-amber-700 underline ml-1 shrink-0">Vekil Ata</span>
+                    </div>
+                `).join('');
+            } else {
+                warningCard.classList.remove('border-amber-400', 'bg-amber-50/40');
+                warningIcon.className = 'p-2.5 rounded-lg bg-emerald-50 text-emerald-600';
+                warningList.innerHTML = `<span class="text-emerald-600 font-medium"><i class="fa-solid fa-check-circle mr-1"></i>Tüm yönetici izinlerinde vekil atanmış.</span>`;
+            }
+        }
+
+        // 2. SEKME 1: Aylık İzin Çizelgesi (Gantt / Matris Takvim)
+        window.renderGantt = function renderGantt() {
+            document.getElementById('ganttMonthYearLabel').textContent = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
+
+            const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+            const todayIso = toISODateString(new Date());
+            const monthStartIso = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`;
+            const monthEndIso = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+
+            // Tablo Başlığı (Günler 1..31)
+            const thead = document.getElementById('ganttTableHead');
+            let headHtml = `<tr>
+                <th class="sticky left-0 z-20 bg-slate-100 py-2.5 px-3 min-w-[200px] border-b border-r border-slate-200 font-bold text-slate-800 sticky-col-shadow">
+                    Personel / Ünvan
+                </th>`;
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(viewYear, viewMonth, day);
+                const iso = toISODateString(dateObj);
+                const dayOfWeek = dateObj.getDay(); // 0: Pazar, 6: Cumartesi
+                const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+                const isToday = (iso === todayIso);
+
+                let thClasses = "py-1.5 px-1 text-center min-w-[34px] border-b border-r border-slate-200 ";
+                if (isToday) {
+                    thClasses += "bg-blue-600 text-white font-bold ";
+                } else if (isWeekend) {
+                    thClasses += "bg-slate-200/70 text-slate-500 ";
+                } else {
+                    thClasses += "text-slate-700 ";
+                }
+
+                headHtml += `
+                    <th class="${thClasses}">
+                        <div class="text-[11px] leading-tight">${day}</div>
+                        <div class="text-[9px] font-normal opacity-80">${DAY_SHORT_NAMES[dayOfWeek]}</div>
+                    </th>`;
+            }
+            headHtml += `</tr>`;
+            thead.innerHTML = headHtml;
+
+            // Personel Listesini Grupla
+            const showAll = document.getElementById('ganttShowAllStaff').checked;
+            const staffMap = new Map();
+
+            leaveRecords.forEach(rec => {
+                const key = personKey(rec.staffId, rec.staffName);
+                if (!staffMap.has(key)) {
+                    staffMap.set(key, {
+                        name: rec.staffName.trim(),
+                        role: rec.staffRole,
+                        unit: rec.staffUnit || '',
+                        leaves: []
+                    });
+                }
+                staffMap.get(key).leaves.push(rec);
+                // En güncel ünvanı tut
+                staffMap.get(key).role = rec.staffRole;
+                if (rec.staffUnit) staffMap.get(key).unit = rec.staffUnit;
+            });
+
+            if (showAll) {
+                staffPool.forEach(p => {
+                    if (!staffMap.has('p:' + p.id)) staffMap.set('p:' + p.id, { name: p.adSoyad, role: p.gorev || '', unit: p.birim || '', leaves: [] });
+                });
+            }
+
+            let staffList = Array.from(staffMap.values());
+            if (!showAll) {
+                staffList = staffList.filter(s => s.leaves.some(l => rangesOverlap(l.startDate, l.endDate, monthStartIso, monthEndIso)));
+            }
+
+            // Şefleri üste, diğerlerini alfabetik sırala
+            staffList.sort((a, b) => {
+                const aChief = isManagerRole(a.role) ? 0 : 1;
+                const bChief = isManagerRole(b.role) ? 0 : 1;
+                if (aChief !== bChief) return aChief - bChief;
+                return a.name.localeCompare(b.name, 'tr');
+            });
+
+            const tbody = document.getElementById('ganttTableBody');
+            if (staffList.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="${daysInMonth + 1}" class="py-10 text-center text-slate-500 text-sm">
+                            ${MONTH_NAMES[viewMonth]} ${viewYear} döneminde kayıtlı izin bulunmuyor.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            let bodyHtml = '';
+            staffList.forEach(person => {
+                const isChief = isManagerRole(person.role);
+                bodyHtml += `<tr class="hover:bg-slate-50/80 group">
+                    <td class="sticky left-0 z-10 bg-white group-hover:bg-slate-50 py-2 px-3 border-r border-slate-200 sticky-col-shadow">
+                        <div class="flex items-center justify-between">
+                            <span class="font-semibold text-slate-800 truncate max-w-[140px]" title="${escapeHtml(person.name)}">${escapeHtml(person.name)}</span>
+                            ${isChief ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-corporate-100 text-corporate-800">Yönetici</span>' : ''}
+                        </div>
+                        <div class="text-[10px] text-slate-500 truncate">${escapeHtml(person.role)}${person.unit ? ' • ' + escapeHtml(person.unit) : ''}</div>
+                    </td>`;
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dateObj = new Date(viewYear, viewMonth, day);
+                    const iso = toISODateString(dateObj);
+                    const dayOfWeek = dateObj.getDay();
+                    const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+                    const isToday = (iso === todayIso);
+
+                    // O gün izni var mı?
+                    const activeLeave = person.leaves.find(l => isDateInRange(iso, l.startDate, l.endDate));
+
+                    let tdBg = isWeekend ? 'bg-slate-100/80' : '';
+                    let todayBorder = isToday ? 'border-x-2 border-x-blue-500/50 ' : 'border-r border-slate-100 ';
+
+                    if (activeLeave) {
+                        const style = typeStyle(activeLeave.leaveType);
+                        const isStart = (iso === activeLeave.startDate || day === 1);
+                        const isEnd = (iso === activeLeave.endDate || day === daysInMonth);
+                        const roundedClass = `${isStart ? 'rounded-l-md ml-0.5' : ''} ${isEnd ? 'rounded-r-md mr-0.5' : ''}`;
+                        const hasNoDeputyChief = isChief && (!activeLeave.deputyName || activeLeave.deputyName.trim() === '');
+
+                        bodyHtml += `
+                            <td class="p-0 h-10 ${tdBg} ${todayBorder} relative">
+                                <div onclick="openLeaveModal('${activeLeave.id}')"
+                                     onmouseenter="showGanttTooltip(event, '${activeLeave.id}')"
+                                     onmouseleave="hideGanttTooltip()"
+                                     class="gantt-bar h-7 my-1.5 ${style.bg} ${roundedClass} cursor-pointer flex items-center justify-center text-white text-[10px] font-bold shadow-xs relative">
+                                     ${isStart && hasNoDeputyChief ? '<i class="fa-solid fa-exclamation text-amber-200 text-[10px]" title="Vekil Atanmamış"></i>' : ''}
+                                     ${isStart && activeLeave.deputyName ? '<i class="fa-solid fa-user-shield text-[9px] opacity-90"></i>' : ''}
+                                </div>
+                            </td>`;
+                    } else {
+                        bodyHtml += `<td class="p-0 h-10 ${tdBg} ${todayBorder}"></td>`;
+                    }
+                }
+                bodyHtml += `</tr>`;
+            });
+
+            tbody.innerHTML = bodyHtml;
+        };
+
+        // Gantt Tooltip Göster / Gizle
+        window.showGanttTooltip = function(e, recordId) {
+            const rec = leaveRecords.find(r => r.id === recordId);
+            if (!rec) return;
+
+            const days = calculateDaysInclusive(rec.startDate, rec.endDate);
+            const tooltip = document.getElementById('ganttTooltip');
+            tooltip.innerHTML = `
+                <div class="font-bold text-sm text-white mb-1">${escapeHtml(rec.staffName)} <span class="text-xs font-normal text-blue-300">(${escapeHtml(rec.staffRole)})</span></div>
+                <div class="text-corporate-200 mb-1.5">${escapeHtml(rec.leaveType)} • <span class="font-semibold text-white">${days} Gün</span></div>
+                <div class="text-[11px] text-slate-300 mb-1"><i class="fa-regular fa-calendar mr-1"></i> ${formatTurkishDate(rec.startDate)} - ${formatTurkishDate(rec.endDate)}</div>
+                <div class="text-[11px] ${rec.deputyName ? 'text-emerald-300' : 'text-amber-300'} font-medium">
+                    <i class="fa-solid fa-user-shield mr-1"></i> ${rec.deputyName ? 'Vekil: ' + escapeHtml(rec.deputyName) + (deputyRoleOf(rec) ? ` (${escapeHtml(deputyRoleOf(rec))})` : '') : 'Vekil Atanmamış'}
+                </div>
+                ${rec.note ? `<div class="mt-1.5 pt-1.5 border-t border-corporate-700 text-[10px] text-slate-300 italic">"${escapeHtml(rec.note)}"</div>` : ''}
+                <div class="mt-1.5 text-[10px] text-blue-300">Düzenlemek veya tarih değiştirmek için tıklayın</div>
+            `;
+
+            tooltip.classList.remove('hidden');
+            const x = Math.min(e.clientX + 12, window.innerWidth - 270);
+            const y = Math.min(e.clientY + 12, window.innerHeight - 160);
+            tooltip.style.left = `${x}px`;
+            tooltip.style.top = `${y}px`;
+        };
+
+        window.hideGanttTooltip = function() {
+            document.getElementById('ganttTooltip').classList.add('hidden');
+        };
+
+        // 3. SEKME 2: İzin Kayıtları Tablosu
+        window.renderTable = function renderTable() {
+            const search = norm(document.getElementById('filterSearch').value);
+            const statusFilter = document.getElementById('filterStatus').value;
+            const typeFilter = document.getElementById('filterType').value;
+            const chiefOnly = document.getElementById('filterChiefOnly').checked;
+            const todayIso = toISODateString(new Date());
+
+            const filtered = leaveRecords.filter(r => {
+                // Arama filtresi
+                if (search) {
+                    const inStaff = norm(r.staffName).includes(search);
+                    const inDeputy = norm(r.deputyName).includes(search);
+                    const inUnit = norm(r.staffUnit).includes(search);
+                    if (!inStaff && !inDeputy && !inUnit) return false;
+                }
+
+                // Durum filtresi
+                if (statusFilter === 'active' && !isDateInRange(todayIso, r.startDate, r.endDate)) return false;
+                if (statusFilter === 'upcoming' && !(r.startDate > todayIso)) return false;
+                if (statusFilter === 'past' && !(r.endDate < todayIso)) return false;
+
+                // İzin türü filtresi
+                if (typeFilter !== 'all' && r.leaveType !== typeFilter) return false;
+
+                // Sadece şefler
+                if (chiefOnly && !isManagerRole(r.staffRole)) return false;
+
+                return true;
+            });
+
+            const tbody = document.getElementById('recordsTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-500">
+                            Arama veya filtre kriterlerine uygun izin kaydı bulunamadı.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => {
+                const days = calculateDaysInclusive(r.startDate, r.endDate);
+                const badgeStyle = typeStyle(r.leaveType);
+                const isChief = isManagerRole(r.staffRole);
+
+                // Durum Rozeti
+                let statusBadge = '';
+                if (isDateInRange(todayIso, r.startDate, r.endDate)) {
+                    statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>İzinde</span>`;
+                } else if (r.startDate > todayIso) {
+                    statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">Planlandı</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">Tamamlandı</span>`;
+                }
+
+                // Vekil Bilgisi
+                let deputyHtml = '';
+                if (r.deputyName && r.deputyName.trim() !== '') {
+                    deputyHtml = `
+                        <div class="flex items-center text-slate-800 font-medium">
+                            <i class="fa-solid fa-user-shield text-emerald-600 mr-1.5 text-xs"></i>
+                            ${escapeHtml(r.deputyName)}
+                        </div>
+                        ${deputyRoleOf(r) ? `<div class="text-xs text-slate-500 pl-5">${escapeHtml(deputyRoleOf(r))}</div>` : ''}`;
+                } else {
+                    deputyHtml = isChief
+                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Vekil Yok (Yönetici)</span>`
+                        : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-500">Vekil Yok</span>`;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/90 transition">
+                        <td class="py-3.5 px-4 whitespace-nowrap">${statusBadge}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-slate-900">${escapeHtml(r.staffName)}</div>
+                            <div class="text-xs text-slate-500">
+                                <span class="${isChief ? 'font-semibold text-corporate-700' : ''}">${escapeHtml(r.staffRole)}</span>
+                                ${r.staffUnit ? ` • ${escapeHtml(r.staffUnit)}` : ''}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium border ${badgeStyle.badge}">
+                                ${escapeHtml(r.leaveType)}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <div class="text-slate-800 font-medium">${formatTurkishDate(r.startDate)} - ${formatTurkishDate(r.endDate)}</div>
+                            <div class="text-xs text-slate-500">${days} gün ${r.note ? `• <span class="italic text-slate-600" title="${escapeHtml(r.note)}">${escapeHtml(r.note.substring(0, 28))}${r.note.length > 28 ? '...' : ''}</span>` : ''}</div>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">${deputyHtml}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap text-right space-x-1.5">
+                            <button onclick="openLeaveModal('${r.id}')" class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition" title="Tarih Değiştir veya Düzenle">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i> Tarih / Düzenle
+                            </button>
+                            ${canDelete() ? `<button onclick="confirmDeleteRecord('${r.id}')" class="inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition" title="Kaydı Sil">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>` : ''}
+                        </td>
+                    </tr>`;
+            }).join('');
+        };
+
+        // Sekme Geçişi
+        window.switchTab = function(tabName) {
+            currentTab = tabName;
+            [['gantt', 'tabBtnGantt', 'viewGantt'], ['table', 'tabBtnTable', 'viewTable'], ['pool', 'tabBtnPool', 'viewPool'], ['settings', 'tabBtnSettings', 'viewSettings']].forEach(([name, btnId, viewId]) => {
+                if (!document.getElementById(btnId)) return;
+                const on = name === tabName;
+                document.getElementById(btnId).className = "px-4 py-2.5 text-sm rounded-t-xl border-b-2 flex items-center transition " +
+                    (on ? "font-semibold border-blue-600 text-blue-700 bg-white shadow-sm" : "font-medium border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60");
+                document.getElementById(viewId).classList.toggle('hidden', !on);
+            });
+        };
+
+        // Ay Navigasyonu
+        window.changeMonth = function(delta) {
+            viewMonth += delta;
+            if (viewMonth < 0) {
+                viewMonth = 11;
+                viewYear--;
+            } else if (viewMonth > 11) {
+                viewMonth = 0;
+                viewYear++;
+            }
+            renderGantt();
+        };
+
+        window.goToToday = function() {
+            const now = new Date();
+            viewYear = now.getFullYear();
+            viewMonth = now.getMonth();
+            renderGantt();
+        };
+
+        // Modal Açma (Yeni Kayıt veya Düzenleme)
+        window.openLeaveModal = function(recordId = null) {
+            hideGanttTooltip();
+            const modal = document.getElementById('leaveModal');
+            const form = document.getElementById('leaveForm');
+            const titleEl = document.getElementById('leaveModalTitle');
+            const deleteBtn = document.getElementById('modalDeleteBtn');
+
+            form.reset();
+            document.getElementById('staffId').value = '';
+            document.getElementById('deputyId').value = '';
+            document.getElementById('validationAlertBox').classList.add('hidden');
+
+            if (recordId) {
+                const rec = leaveRecords.find(r => r.id === recordId);
+                if (!rec) return;
+
+                titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square mr-2.5 text-blue-400"></i> İzin ve Vekalet Düzenle`;
+                document.getElementById('editRecordId').value = rec.id;
+                document.getElementById('staffName').value = rec.staffName || '';
+                const person = findPerson(rec.staffId, rec.staffName);
+                document.getElementById('staffId').value = person?.id || '';
+                setStaffInfo(person ? person.gorev : rec.staffRole, person ? person.birim : rec.staffUnit);
+                document.getElementById('deputyId').value = findPerson(rec.deputyId, rec.deputyName)?.id || '';
+                setTypeValue(rec.leaveType);
+                document.getElementById('startDate').value = rec.startDate || '';
+                document.getElementById('endDate').value = rec.endDate || '';
+                document.getElementById('deputyName').value = rec.deputyName || '';
+                document.getElementById('leaveNote').value = rec.note || '';
+                deleteBtn.classList.toggle('hidden', !canDelete());
+            } else {
+                titleEl.innerHTML = `<i class="fa-solid fa-calendar-plus mr-2.5 text-blue-400"></i> Yeni İzin ve Vekalet Kaydı`;
+                document.getElementById('editRecordId').value = '';
+                const todayIso = toISODateString(new Date());
+                document.getElementById('startDate').value = todayIso;
+                document.getElementById('endDate').value = todayIso;
+                deleteBtn.classList.add('hidden');
+            }
+
+            onDateChange();
+            updateDeputyRoleHint();
+            modal.classList.remove('hidden');
+        };
+
+        window.closeLeaveModal = function() {
+            document.getElementById('leaveModal').classList.add('hidden');
+            Object.values(pickers).forEach(p => p.close());
+        };
+
+        window.onDateChange = function() {
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
+            const badge = document.getElementById('calculatedDaysBadge');
+
+            if (start && end) {
+                const days = calculateDaysInclusive(start, end);
+                if (days > 0) {
+                    badge.textContent = `${days} Gün`;
+                    badge.className = "text-sm font-bold text-corporate-900";
+                } else {
+                    badge.textContent = "Geçersiz Tarih Aralığı";
+                    badge.className = "text-sm font-bold text-rose-600";
+                }
+            } else {
+                badge.textContent = "0 Gün";
+            }
+
+            runSmartValidation();
+        };
+
+        // Akıllı Çakışma Kontrolü (Validasyon)
+        window.runSmartValidation = function() {
+            const editId = document.getElementById('editRecordId').value;
+            const staffName = document.getElementById('staffName').value.trim();
+            const staffRole = document.getElementById('staffRole').value;
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const deputyName = document.getElementById('deputyName').value.trim();
+
+            const staffKey = personKey(document.getElementById('staffId').value, staffName);
+            const deputyKey = personKey(document.getElementById('deputyId').value, deputyName);
+
+            const alertBox = document.getElementById('validationAlertBox');
+            const saveBtn = document.getElementById('saveLeaveBtn');
+
+            const errors = [];
+            const warnings = [];
+
+            // Görev ve birim kayıttan geldiği için izin alan kişi havuzdan seçilmeli (eski kayıttaki ad değişmediyse dokunma)
+            const original = leaveRecords.find(r => r.id === editId);
+            if (staffName && !staffKey.startsWith('p:') && norm(original?.staffName) !== norm(staffName)) errors.push("İzin alan personeli listeden seçin.");
+            if (settings.havuzZorunlu && deputyName && !deputyKey.startsWith('p:') && norm(original?.deputyName) !== norm(deputyName)) errors.push("Vekili listeden seçin.");
+
+            const deputyRequired = isManagerRole(staffRole);
+            const deputyHint = document.getElementById('deputyRequirement');
+            deputyHint.textContent = deputyRequired ? '* Zorunlu' : '(Opsiyonel)';
+            deputyHint.className = deputyRequired ? 'text-rose-600' : 'text-slate-400 font-normal';
+            if (deputyRequired && !deputyName) errors.push(`${escapeHtml(staffRole)} izne ayrılırken vekalet edecek personel girilmelidir.`);
+
+            // 1. Tarih sırası kontrolü
+            if (startDate && endDate && endDate < startDate) {
+                errors.push("Bitiş tarihi başlangıç tarihinden önce olamaz.");
+            }
+
+            // 2. Kendi kendine vekalet kontrolü
+            if (staffName && deputyName && staffKey === deputyKey) {
+                errors.push("İzin alan personel kendisine vekalet edemez.");
+            }
+
+            if (startDate && endDate && endDate >= startDate) {
+                const otherRecords = leaveRecords.filter(r => r.id !== editId);
+
+                // 3. İzin alan personelin mükerrer izin kaydı kontrolü
+                if (staffName) {
+                    const duplicateLeave = otherRecords.find(r =>
+                        personKey(r.staffId, r.staffName) === staffKey &&
+                        rangesOverlap(startDate, endDate, r.startDate, r.endDate)
+                    );
+                    if (duplicateLeave) {
+                        warnings.push(`<b>Mükerrer İzin Uyarısı:</b> ${escapeHtml(staffName)} için ${formatTurkishDate(duplicateLeave.startDate)} - ${formatTurkishDate(duplicateLeave.endDate)} tarihleri arasında zaten bir izin kaydı mevcut.`);
+                    }
+                }
+
+                // 4. Vekalet edecek kişi aynı tarih aralığında kendisi izinliyse
+                if (deputyName) {
+                    const deputyOnLeave = otherRecords.find(r =>
+                        personKey(r.staffId, r.staffName) === deputyKey &&
+                        rangesOverlap(startDate, endDate, r.startDate, r.endDate)
+                    );
+                    if (deputyOnLeave) {
+                        warnings.push(`<b>Vekil Çakışması:</b> Vekalet edecek <b>${escapeHtml(deputyName)}</b>, ${formatTurkishDate(deputyOnLeave.startDate)} - ${formatTurkishDate(deputyOnLeave.endDate)} tarihleri arasında kendisi izinli görünüyor!`);
+                    }
+
+                    // 5. Vekalet edecek kişi aynı tarihlerde zaten başka birine vekalet ediyorsa
+                    const deputyAlreadyActing = otherRecords.find(r =>
+                        r.deputyName &&
+                        personKey(r.deputyId, r.deputyName) === deputyKey &&
+                        rangesOverlap(startDate, endDate, r.startDate, r.endDate)
+                    );
+                    if (deputyAlreadyActing) {
+                        warnings.push(`<b>Çifte Vekalet Bilgisi:</b> <b>${escapeHtml(deputyName)}</b>, aynı tarihlerde zaten <b>${escapeHtml(deputyAlreadyActing.staffName)}</b> adlı personele vekalet ediyor.`);
+                    }
+                }
+            }
+
+            if (errors.length > 0) {
+                alertBox.className = "rounded-xl p-3.5 text-xs space-y-1.5 border bg-rose-50 border-rose-300 text-rose-800";
+                alertBox.innerHTML = errors.map(e => `<div><i class="fa-solid fa-circle-xmark mr-1.5"></i>${e}</div>`).join('') +
+                                     warnings.map(w => `<div><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>${w}</div>`).join('');
+                alertBox.classList.remove('hidden');
+                saveBtn.disabled = true;
+                saveBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else if (warnings.length > 0) {
+                alertBox.className = "rounded-xl p-3.5 text-xs space-y-1.5 border bg-amber-50 border-amber-300 text-amber-900";
+                alertBox.innerHTML = warnings.map(w => `<div><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i>${w}</div>`).join('');
+                alertBox.classList.remove('hidden');
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                alertBox.classList.add('hidden');
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        };
+
+        // Form Kaydetme (Ekleme veya Güncelleme)
+        window.handleFormSubmit = async function(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById('editRecordId').value;
+            const deputyPerson = findPerson(document.getElementById('deputyId').value, document.getElementById('deputyName').value);
+            const payload = {
+                staffId: document.getElementById('staffId').value,
+                deputyId: deputyPerson?.id || '',
+                deputyRole: deputyPerson?.gorev || '',
+                staffName: document.getElementById('staffName').value.trim(),
+                staffRole: document.getElementById('staffRole').value,
+                staffUnit: document.getElementById('staffUnit').value.trim(),
+                leaveType: document.getElementById('leaveType').value,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                deputyName: document.getElementById('deputyName').value.trim(),
+                note: document.getElementById('leaveNote').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            if (!payload.staffName || !payload.startDate || !payload.endDate || payload.endDate < payload.startDate) {
+                return;
+            }
+
+            runSmartValidation();
+            const saveBtn = document.getElementById('saveLeaveBtn');
+            if (saveBtn.disabled) return;
+            // Bağlantı yokken kaydedilmiş gibi görünmesin
+            if (!isOnline() || !navigator.onLine) {
+                showToast("İnternet bağlantısı yok, kayıt yapılamadı. Tekrar deneyin.", "error");
+                return;
+            }
+            saveBtn.disabled = true;
+
+            try {
+                {
+                    const leavesCol = collection(db, 'artifacts', appId, 'public', 'data', 'personel_izinleri');
+                    if (editId) {
+                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'personel_izinleri', editId);
+                        await updateDoc(docRef, payload);
+                        showToast("İzin ve vekalet kaydı güncellendi.", "success");
+                    } else {
+                        payload.createdAt = new Date().toISOString();
+                        await addDoc(leavesCol, payload);
+                        showToast("İzin kaydı eklendi.", "success");
+                    }
+                }
+
+                // Eklenen/düzenlenen iznin ayına takvimi odakla
+                const startObj = parseLocalDate(payload.startDate);
+                if (startObj) {
+                    viewYear = startObj.getFullYear();
+                    viewMonth = startObj.getMonth();
+                    renderGantt();
+                }
+
+                closeLeaveModal();
+            } catch (err) {
+                console.error("Kayıt hatası:", err);
+                showToast("Kayıt sırasında bir hata oluştu.", "error");
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+
+        // Kayıt Silme İşlemleri
+        window.confirmDeleteRecord = function(recordId) {
+            const rec = leaveRecords.find(r => r.id === recordId);
+            if (!rec) return;
+
+            openConfirmModal(
+                "İzin Kaydını Sil",
+                `${rec.staffName} (${formatTurkishDate(rec.startDate)} - ${formatTurkishDate(rec.endDate)}) izin kaydını silmek istediğinize emin misiniz?`,
+                async () => {
+                    await executeDelete(recordId);
+                }
+            );
+        };
+
+        window.deleteFromModal = function() {
+            const editId = document.getElementById('editRecordId').value;
+            if (!editId) return;
+            closeLeaveModal();
+            confirmDeleteRecord(editId);
+        };
+
+        async function executeDelete(recordId) {
+            if (!canDelete()) return showToast('Kayıt silme yetkisi kapalı.', 'error');
+            try {
+                if (!isLocalFallback && db && currentUser) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'personel_izinleri', recordId);
+                    await deleteDoc(docRef);
+                } else {
+                    leaveRecords = leaveRecords.filter(r => r.id !== recordId);
+                    renderAll();
+                }
+                showToast("İzin kaydı silindi.", "info");
+            } catch (err) {
+                console.error("Silme hatası:", err);
+                showToast("Kayıt silinirken hata oluştu.", "error");
+            }
+        }
+
+
+        // Excel Uyumlu CSV Dışa Aktarma (UTF-8 BOM ile Türkçe karakter destekli)
+        window.exportCSV = function() {
+            if (leaveRecords.length === 0) {
+                showToast("Dışa aktarılacak kayıt bulunmuyor.", "info");
+                return;
+            }
+
+            const headers = ["Personel Adı Soyadı", "Ünvan / Görev", "Birim", "İzin Türü", "Başlangıç Tarihi", "Bitiş Tarihi", "Gün Sayısı", "Vekalet Edecek Personel", "Vekilin Görevi", "Not / Açıklama"];
+            const rows = leaveRecords.map(r => [
+                r.staffName,
+                r.staffRole,
+                r.staffUnit || '',
+                r.leaveType,
+                formatTurkishDate(r.startDate),
+                formatTurkishDate(r.endDate),
+                calculateDaysInclusive(r.startDate, r.endDate),
+                r.deputyName || 'Vekil Yok',
+                r.deputyName ? deputyRoleOf(r) : '',
+                (r.note || '').replace(/[\r\n]+/g, ' ')
+            ]);
+
+            const csvContent = "\uFEFF" + [headers, ...rows]
+                .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(";"))
+                .join("\n");
+
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `Personel_Izin_Vekalet_Listesi_${toISODateString(new Date())}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("Excel uyumlu CSV dosyası indirildi.", "success");
+        };
+
+
+        // =====================================================================
+        // PERSONEL HAVUZU
+        // Kayıt alanları: adSoyad, gorev, birim, kaynak ('tesis' | 'manuel'), kaynakId
+        // =====================================================================
+        const POOL_COLLECTION = 'personel_havuzu';
+
+
+
+        function norm(s) {
+            return String(s ?? '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+        }
+
+        // Büyük/küçük harf ve i/ı farkını yok sayar; "İDAR İŞLER" yazımını da "İDARİ İŞLER" ile eş tutar
+        function roleKey(role) {
+            return norm(role).replace(/ı/g, 'i').replace(/^idar /, 'idari ');
+        }
+
+        // Vekalet girilmesi zorunlu yönetici görevleri (Ayarlar'dan değiştirilebilir)
+        function isManagerRole(role) {
+            const r = roleKey(role);
+            return !!r && settings.zorunluGorevler.some(g => roleKey(g) === r);
+        }
+
+        function findPerson(id, name) {
+            if (id) {
+                const byId = staffPool.find(p => p.id === id);
+                if (byId) return byId;
+            }
+            const n = norm(name);
+            if (!n) return null;
+            const hits = staffPool.filter(p => norm(p.adSoyad) === n);
+            return hits.length === 1 ? hits[0] : null;
+        }
+
+        // Aynı kişiyi tek anahtarda toplar (adaşlar havuz kimliğiyle ayrılır)
+        function personKey(id, name) {
+            const p = findPerson(id, name);
+            return p ? 'p:' + p.id : 'n:' + norm(name);
+        }
+
+        function deputyRoleOf(rec) {
+            return rec.deputyRole || findPerson(rec.deputyId, rec.deputyName)?.gorev || '';
+        }
+
+        function poolColRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', POOL_COLLECTION);
+        }
+
+        function isOnline() {
+            return !isLocalFallback && db && currentUser;
+        }
+
+        function sortPool() {
+            staffPool.sort((a, b) => (a.adSoyad || '').localeCompare(b.adSoyad || '', 'tr'));
+        }
+
+        function poolErrorText(err, fallback) {
+            return err?.code === 'permission-denied'
+                ? "Bu işlem için yönetici yetkisi gerekli. Ayarlar sekmesinden giriş yapın veya Firestore kurallarını kontrol edin."
+                : fallback;
+        }
+
+
+        // --- Görev seçim listesi ---
+
+        function setStaffInfo(role, unit) {
+            document.getElementById('staffRole').value = role || '';
+            document.getElementById('staffUnit').value = unit || '';
+        }
+
+        // --- Personel seçim kutuları (izin alan ve vekil) ---
+        const pickers = {};
+
+        function pickerPeople() {
+            const list = staffPool.map(p => ({ id: p.id, name: p.adSoyad, role: p.gorev || '', unit: p.birim || '', inPool: true }));
+            // Havuzda olmayan ama eski kayıtlarda geçen kişiler de önerilsin
+            const seen = new Set(list.map(p => norm(p.name)));
+            const addOld = (name, role, unit) => {
+                if (!name || seen.has(norm(name))) return;
+                seen.add(norm(name));
+                list.push({ id: '', name: name.trim(), role: role || '', unit: unit || '', inPool: false });
+            };
+            leaveRecords.forEach(r => addOld(r.staffName, r.staffRole, r.staffUnit));
+            leaveRecords.forEach(r => addOld(r.deputyName, r.deputyRole, ''));
+            return list;
+        }
+
+        // Formda seçili tarihlerde kişi izinli mi, başkasına vekalet ediyor mu?
+        function availability(id, name) {
+            const s = document.getElementById('startDate').value;
+            const e = document.getElementById('endDate').value;
+            const editId = document.getElementById('editRecordId').value;
+            if (!s || !e || e < s) return null;
+            const key = personKey(id, name);
+            const others = leaveRecords.filter(r => r.id !== editId && rangesOverlap(s, e, r.startDate, r.endDate));
+            if (others.some(r => personKey(r.staffId, r.staffName) === key)) return { text: 'İzinli', cls: 'bg-rose-100 text-rose-700' };
+            const acting = others.find(r => r.deputyName && personKey(r.deputyId, r.deputyName) === key);
+            if (acting) return { text: `${acting.staffName} vekili`, cls: 'bg-amber-100 text-amber-800' };
+            return null;
+        }
+
+        function setupPicker(inputId, idFieldId, listId, onPick) {
+            const input = document.getElementById(inputId);
+            const idField = document.getElementById(idFieldId);
+            const box = document.getElementById(listId);
+            let items = [];
+            let active = -1;
+
+            const close = () => {
+                box.classList.add('hidden');
+                input.setAttribute('aria-expanded', 'false');
+                input.removeAttribute('aria-activedescendant');
+                active = -1;
+            };
+            const highlight = () => {
+                box.querySelectorAll('[role=option]').forEach((el, i) => {
+                    el.classList.toggle('bg-blue-50', i === active);
+                    el.setAttribute('aria-selected', i === active);
+                    if (i === active) {
+                        el.scrollIntoView({ block: 'nearest' });
+                        input.setAttribute('aria-activedescendant', el.id);
+                    }
+                });
+            };
+            const open = (showAll) => {
+                const words = showAll ? [] : norm(input.value).split(' ').filter(Boolean);
+                items = pickerPeople().filter(p => {
+                    const hay = norm(`${p.name} ${p.role} ${p.unit}`);
+                    return words.every(w => hay.includes(w));
+                });
+                if (!items.length) {
+                    if (staffPool.length) return close();
+                    box.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-500">Personel listesi henüz yüklenmedi.</div>`;
+                } else {
+                    box.innerHTML = items.map((p, i) => {
+                        const st = availability(p.id, p.name);
+                        return `<div role="option" id="${listId}_${i}" data-i="${i}" class="px-3.5 py-2 cursor-pointer hover:bg-slate-50 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(p.name)}</div>
+                                <div class="text-xs text-slate-500 truncate">${escapeHtml([p.role || 'Görev girilmemiş', p.unit].filter(Boolean).join(' • '))}</div>
+                            </div>
+                            ${st ? `<span class="shrink-0 max-w-[45%] truncate text-[11px] font-semibold px-2 py-0.5 rounded ${st.cls}">${escapeHtml(st.text)}</span>`
+                                 : (p.inPool ? '' : '<span class="shrink-0 text-[11px] text-slate-400">Havuzda yok</span>')}
+                        </div>`;
+                    }).join('');
+                }
+                active = -1;
+                box.classList.remove('hidden');
+                box.scrollTop = 0;
+                input.setAttribute('aria-expanded', 'true');
+            };
+            const pick = (i) => {
+                const p = items[i];
+                if (!p) return;
+                input.value = p.name;
+                idField.value = p.id;
+                close();
+                onPick(p);
+                runSmartValidation();
+            };
+
+            input.addEventListener('focus', () => open(true));
+            input.addEventListener('click', () => { if (box.classList.contains('hidden')) open(true); });
+            input.addEventListener('input', () => {
+                const p = findPerson('', input.value);
+                idField.value = p ? p.id : '';
+                onPick(p ? { role: p.gorev || '', unit: p.birim || '' } : null);
+                open(false);
+                runSmartValidation();
+            });
+            input.addEventListener('blur', close);
+            input.addEventListener('keydown', (e) => {
+                const isOpen = !box.classList.contains('hidden');
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!isOpen) return open(true);
+                    if (!items.length) return;
+                    active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                    if (active < 0) active = items.length - 1;
+                    highlight();
+                } else if (e.key === 'Enter' && isOpen && active >= 0) {
+                    e.preventDefault();
+                    pick(active);
+                } else if (e.key === 'Escape' && isOpen) {
+                    close();
+                }
+            });
+            // mousedown: seçim, blur kapatmadan önce işlensin
+            box.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                const el = e.target.closest('[data-i]');
+                if (el) pick(Number(el.dataset.i));
+            });
+            pickers[inputId] = { close };
+        }
+
+        setupPicker('staffName', 'staffId', 'staffNameList', (p) => {
+            setStaffInfo(p?.role, p?.unit);
+        });
+        setupPicker('deputyName', 'deputyId', 'deputyNameList', updateDeputyRoleHint);
+
+        function updateDeputyRoleHint() {
+            const p = findPerson(document.getElementById('deputyId').value, document.getElementById('deputyName').value);
+            const el = document.getElementById('deputyRoleHint');
+            el.textContent = p ? [p.gorev, p.birim].filter(Boolean).join(' • ') : '';
+            el.classList.toggle('hidden', !el.textContent);
+        }
+
+
+
+        // Yardımcı UI Fonksiyonları
+        window.toggleExportMenu = function() {
+            document.getElementById('exportMenu').classList.toggle('hidden');
+        };
+
+        document.addEventListener('click', (e) => {
+            const wrapper = document.getElementById('exportDropdownWrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                document.getElementById('exportMenu').classList.add('hidden');
+            }
+        });
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        window.closeConfirmModal = function() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            confirmCallback = null;
+        };
+
+        document.getElementById('confirmActionBtn').addEventListener('click', async () => {
+            if (confirmCallback) {
+                await confirmCallback();
+            }
+            closeConfirmModal();
+        });
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-800 text-white border-emerald-600',
+                error: 'bg-rose-800 text-white border-rose-600',
+                info: 'bg-corporate-900 text-white border-corporate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-300',
+                error: 'fa-circle-xmark text-rose-300',
+                info: 'fa-circle-info text-blue-300'
+            };
+
+            toast.className = `pointer-events-auto flex items-center px-4 py-3 rounded-xl shadow-lg border text-xs font-medium transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} mr-2.5 text-sm"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', bootApp);
+        } else {
+            bootApp();
+        }
+    </script>
+</body>
+</html>
