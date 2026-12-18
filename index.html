@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title>Personel İzin ve Vekalet Takip Sistemi</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -124,12 +125,17 @@
 
     <!-- Ana İçerik Alanı -->
     <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div id="connBanner" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+            <p id="connText" class="font-medium"></p>
+            <button type="button" onclick="location.reload()" class="mt-2 px-3 py-1.5 text-sm font-semibold rounded-lg bg-rose-700 text-white">Yeniden Dene</button>
+        </div>
+        <noscript><div style="border:1px solid #fda4af;background:#fff1f2;color:#881337;padding:12px 16px;border-radius:12px;font-size:15px">Bu sayfa dosya önizlemesinde çalışmaz. Chrome veya Safari ile açın ya da size gönderilen bağlantıyı kullanın.</div></noscript>
         <div id="noticeBanner" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start">
             <i class="fa-solid fa-bullhorn mt-0.5 mr-2.5 text-amber-600"></i><span id="noticeText" class="whitespace-pre-line"></span>
         </div>
 
         <!-- 1. Üst Özet Kartları (Dashboard) -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <!-- Kart 1: Bugün İzinli Personel -->
             <div class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between">
                 <div class="flex items-start justify-between">
@@ -141,7 +147,7 @@
                         <i class="fa-solid fa-user-clock text-lg"></i>
                     </div>
                 </div>
-                <div id="statTodayList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                <div id="statTodayList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-72 overflow-y-auto space-y-1">
                     <span class="text-slate-400 italic">Bugün izinli personel bulunmuyor.</span>
                 </div>
             </div>
@@ -157,7 +163,7 @@
                         <i class="fa-solid fa-calendar-day text-lg"></i>
                     </div>
                 </div>
-                <div id="statUpcomingList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                <div id="statUpcomingList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-72 overflow-y-auto space-y-1">
                     <span class="text-slate-400 italic">Önümüzdeki 7 günde planlı izin yok.</span>
                 </div>
             </div>
@@ -173,26 +179,11 @@
                         <i class="fa-solid fa-user-shield text-lg"></i>
                     </div>
                 </div>
-                <div id="statActiveDeputiesList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
+                <div id="statActiveDeputiesList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-72 overflow-y-auto space-y-1">
                     <span class="text-slate-400 italic">Bugün aktif vekalet görevi yok.</span>
                 </div>
             </div>
 
-            <!-- Kart 4: Vekilsiz Şef İzni Uyarısı -->
-            <div id="statChiefWarningCard" class="bg-white rounded-xl border border-slate-200/80 p-4 shadow-sm flex flex-col justify-between transition-colors">
-                <div class="flex items-start justify-between">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Vekilsiz Yönetici İzni</p>
-                        <h3 id="statChiefNoDeputyCount" class="text-2xl font-bold text-slate-900 mt-1">0</h3>
-                    </div>
-                    <div id="statChiefWarningIcon" class="p-2.5 rounded-lg bg-slate-100 text-slate-500">
-                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
-                    </div>
-                </div>
-                <div id="statChiefNoDeputyList" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-600 max-h-24 overflow-y-auto space-y-1">
-                    <span class="text-emerald-600 font-medium"><i class="fa-solid fa-check-circle mr-1"></i>Tüm yönetici izinlerinde vekil atanmış.</span>
-                </div>
-            </div>
         </section>
 
         <!-- Boş Durum (Empty State) Ekranı - Veritabanı boşsa görünür -->
@@ -503,11 +494,22 @@
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
     <!-- Firebase SDK ve Uygulama Mantığı -->
+    <script>
+        // Uygulama kodu hiç başlamazsa (önizleyici, çok eski tarayıcı, engelli ağ) kullanıcıya söyle
+        window.showConnProblem = function (text) {
+            document.getElementById('connText').textContent = text;
+            document.getElementById('connBanner').classList.remove('hidden');
+        };
+        setTimeout(function () {
+            if (!window.appStarted) window.showConnProblem('Uygulama bu ekranda başlatılamadı. Sayfayı Chrome veya Safari ile açın ve internet bağlantınızı kontrol edin.');
+        }, 12000);
+    </script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, initializeAuth, inMemoryPersistence, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        window.appStarted = true;
         const IS_ADMIN_PAGE = false;
         const appId = 'personel-izin-takip-v1';
 
@@ -528,6 +530,7 @@
         let unsubscribeSnapshot = null;
         let unsubscribePool = null;
         let unsubscribeSettings = null;
+        let slowTimer = null;
 
         // Uygulama Durumu (State)
         const todayObj = new Date();
@@ -663,6 +666,10 @@
             await initFirebaseAndData();
         }
 
+        function withTimeout(promise, ms) {
+            return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('zaman aşımı')), ms))]);
+        }
+
         function setStatus(color, text) {
             document.getElementById('connectionStatus').innerHTML = `<span class="w-2 h-2 rounded-full ${color} mr-1.5"></span>${escapeHtml(text)}`;
         }
@@ -673,15 +680,24 @@
                 const app = initializeApp(FIREBASE_CONFIG, IS_ADMIN_PAGE ? 'izin-yonetici' : 'izin-sef');
                 auth = getAuth(app);
                 db = getFirestore(app);
-                await auth.authStateReady();
-                if (!auth.currentUser) await signInAnonymously(auth);
+                try {
+                    await withTimeout(auth.authStateReady(), 6000);
+                } catch (err) {
+                    // Bazı telefonlarda dosyadan açılan sayfanın oturum deposu yanıt vermez: oturumu bellekte tut
+                    console.warn('Oturum deposu kullanılamıyor:', err);
+                    const temp = initializeApp(FIREBASE_CONFIG, 'izin-gecici');
+                    auth = initializeAuth(temp, { persistence: inMemoryPersistence });
+                    db = getFirestore(temp);
+                }
+                if (!auth.currentUser) await withTimeout(signInAnonymously(auth), 15000);
                 currentUser = auth.currentUser;
                 isLocalFallback = false;
                 subscribeAll();
             } catch (err) {
                 console.error("Firebase başlatma hatası:", err);
                 isLocalFallback = true;
-                setStatus('bg-rose-400', 'Bağlantı yok, sayfayı yenileyin');
+                setStatus('bg-rose-400', 'Bağlantı yok');
+                showConnProblem(`Veritabanına bağlanılamadı, bu yüzden kayıtlar görünmüyor. Kayıtlarınız silinmedi. İnternetinizi kontrol edip yeniden deneyin. (${err.code || err.message})`);
                 renderAll();
             }
         }
@@ -689,9 +705,19 @@
         // Kayıtları, havuzu ve ayarları canlı dinle
         function subscribeAll() {
             [unsubscribeSnapshot, unsubscribePool, unsubscribeSettings].forEach(u => u && u());
-            setStatus('bg-emerald-400', 'Canlı bağlantı');
+            // Sunucudan ilk yanıt gelmeden "bağlı" deme
+            setStatus('bg-amber-400', 'Kayıtlar yükleniyor');
+            clearTimeout(slowTimer);
+            slowTimer = setTimeout(() => showConnProblem('Kayıtlar henüz yüklenemedi. Bağlantınız yavaş olabilir veya bu ağ veritabanını engelliyor olabilir. Kayıtlarınız silinmedi.'), 15000);
 
-            unsubscribeSnapshot = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'personel_izinleri'), (snapshot) => {
+            unsubscribeSnapshot = onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'personel_izinleri'), { includeMetadataChanges: true }, (snapshot) => {
+                if (snapshot.metadata.fromCache) {
+                    setStatus('bg-amber-400', 'Bağlantı bekleniyor');
+                } else {
+                    clearTimeout(slowTimer);
+                    document.getElementById('connBanner').classList.add('hidden');
+                    setStatus('bg-emerald-400', 'Canlı bağlantı');
+                }
                 const items = [];
                 snapshot.forEach(d => items.push({ ...d.data(), id: d.id }));
                 items.sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
@@ -699,6 +725,8 @@
                 renderAll();
             }, (error) => {
                 console.error("Firestore dinleme hatası:", error);
+                clearTimeout(slowTimer);
+                showConnProblem(error.code === 'permission-denied' ? 'Veritabanı kuralları kayıtların okunmasına izin vermiyor. Kayıtlarınız silinmedi.' : `Kayıtlar yüklenemedi. (${error.code || error.message})`);
                 setStatus('bg-rose-400', 'Yetki veya bağlantı hatası');
                 showToast(error.code === 'permission-denied' ? "Firestore kuralları izin kayıtlarını okumaya izin vermiyor." : "Kayıtlar yüklenemedi.", "error");
             });
@@ -756,9 +784,12 @@
                 todayListEl.innerHTML = `<span class="text-slate-400 italic">Bugün izinli personel bulunmuyor.</span>`;
             } else {
                 todayListEl.innerHTML = todayLeaves.map(r => `
-                    <div class="flex items-center justify-between py-0.5">
-                        <span class="truncate"><span class="font-medium text-slate-800">${escapeHtml(r.staffName)}</span> <span class="text-slate-500">${escapeHtml(r.staffRole)}</span></span>
-                        <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1 shrink-0">
+                    <div class="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0">
+                        <div class="min-w-0">
+                            <div class="font-medium text-slate-800 truncate">${escapeHtml(r.staffName)} <span class="font-normal text-slate-500">(${calculateDaysInclusive(r.startDate, r.endDate)} gün)</span></div>
+                            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(r.staffRole)}</div>
+                        </div>
+                        <span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
                             ${r.deputyName ? `Vekil: <b>${escapeHtml(r.deputyName)}</b>` : '<span class="text-amber-600">Vekil Yok</span>'}
                         </span>
                     </div>
@@ -800,33 +831,6 @@
                         <span class="text-slate-700">${escapeHtml(r.staffName)}</span>
                     </div>
                 `).join('');
-            }
-
-            // Vekilsiz Şef İzni Uyarısı (Bugün veya gelecekte izni olan Şef / Birim Sorumlusu olup vekili olmayanlar)
-            const chiefNoDeputy = leaveRecords.filter(r =>
-                isManagerRole(r.staffRole) &&
-                r.endDate >= todayIso &&
-                (!r.deputyName || r.deputyName.trim() === '')
-            );
-
-            document.getElementById('statChiefNoDeputyCount').textContent = chiefNoDeputy.length;
-            const warningCard = document.getElementById('statChiefWarningCard');
-            const warningIcon = document.getElementById('statChiefWarningIcon');
-            const warningList = document.getElementById('statChiefNoDeputyList');
-
-            if (chiefNoDeputy.length > 0) {
-                warningCard.classList.add('border-amber-400', 'bg-amber-50/40');
-                warningIcon.className = 'p-2.5 rounded-lg bg-amber-100 text-amber-600 animate-pulse';
-                warningList.innerHTML = chiefNoDeputy.map(r => `
-                    <div onclick="openLeaveModal('${r.id}')" class="flex items-center justify-between py-0.5 cursor-pointer hover:bg-amber-100/70 rounded px-1">
-                        <span class="font-semibold text-amber-900 truncate">${escapeHtml(r.staffName)}</span>
-                        <span class="text-[11px] text-amber-700 underline ml-1 shrink-0">Vekil Ata</span>
-                    </div>
-                `).join('');
-            } else {
-                warningCard.classList.remove('border-amber-400', 'bg-amber-50/40');
-                warningIcon.className = 'p-2.5 rounded-lg bg-emerald-50 text-emerald-600';
-                warningList.innerHTML = `<span class="text-emerald-600 font-medium"><i class="fa-solid fa-check-circle mr-1"></i>Tüm yönetici izinlerinde vekil atanmış.</span>`;
             }
         }
 
